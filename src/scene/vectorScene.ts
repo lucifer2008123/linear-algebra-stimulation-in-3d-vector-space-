@@ -120,7 +120,7 @@ export class VectorScene {
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
     this.camera = new THREE.PerspectiveCamera(45, width / height, 0.25, 250);
-    this.camera.position.set(10.8, 7.4, 10.8);
+    this.applyCameraPosition(5, width, height);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -128,6 +128,7 @@ export class VectorScene {
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -135,6 +136,10 @@ export class VectorScene {
     this.controls.dampingFactor = 0.08;
     this.controls.minDistance = 2.5;
     this.controls.maxDistance = 80;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
 
     // Subtle crisp lighting for 3D planes & arrowheads
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.85));
@@ -176,9 +181,19 @@ export class VectorScene {
     this.renderer.setSize(width, height, false);
   }
 
-  resetCamera(extent = this.currentExtent): void {
+  private applyCameraPosition(extent: number, width: number, height: number): void {
     const scale = extent / 5;
-    this.camera.position.set(10.8 * scale, 7.4 * scale, 10.8 * scale);
+    const aspect = Math.max(0.35, width / Math.max(1, height));
+    // Vertical FOV stays fixed at 45°, so pull back on narrow portrait viewports to fit x/y axes.
+    const fitScale = aspect < 1 ? Math.min(2.15, 1.08 / Math.pow(aspect, 0.78)) : 1;
+    const d = scale * fitScale;
+    this.camera.position.set(10.8 * d, 7.4 * d, 10.8 * d);
+  }
+
+  resetCamera(extent = this.currentExtent): void {
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    this.applyCameraPosition(extent, width, height);
     this.controls.target.set(0, 0, 0);
     this.controls.update();
   }

@@ -206,6 +206,11 @@ function setDashboardVisible(visible: boolean): void {
   toggleDashboardBtn.setAttribute('aria-label', label);
   toggleDashboardBtn.setAttribute('title', label);
   toggleDashboardBtn.innerHTML = visible ? ICONS.panelClose : ICONS.panelOpen;
+  if (visible && window.innerWidth <= 1020) {
+    requestAnimationFrame(() => {
+      inspectorPane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
 }
 
 function setActiveSubtab(tab: 'calc' | 'guide'): void {
@@ -1175,13 +1180,35 @@ modeTabButtons.forEach((btn, idx) => {
   });
 });
 
-presetPopover.addEventListener('toggle', (ev) => {
-  const open = (ev as ToggleEvent).newState === 'open';
-  presetTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (open && !CSS.supports('position-area', 'block-end')) {
+function positionPresetPopover(): void {
+  const isMobile = window.innerWidth <= 640;
+  if (isMobile) {
+    const rect = presetTrigger.getBoundingClientRect();
+    presetPopover.style.top = `${Math.round(rect.bottom + 8)}px`;
+    presetPopover.style.left = '8px';
+    presetPopover.style.right = '8px';
+    return;
+  }
+  presetPopover.style.left = '';
+  if (!CSS.supports('position-area', 'block-end')) {
     const rect = presetTrigger.getBoundingClientRect();
     presetPopover.style.top = `${Math.round(rect.bottom + 6)}px`;
     presetPopover.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`;
+  } else {
+    presetPopover.style.top = '';
+    presetPopover.style.right = '';
+  }
+}
+
+presetPopover.addEventListener('toggle', (ev) => {
+  const open = (ev as ToggleEvent).newState === 'open';
+  presetTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) positionPresetPopover();
+});
+
+window.addEventListener('resize', () => {
+  if (presetPopover.matches(':popover-open')) {
+    positionPresetPopover();
   }
 });
 

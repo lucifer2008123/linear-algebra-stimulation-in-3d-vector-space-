@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-canvas: #000000;
   --bg-shell: #000000;
   --glass-surface: rgba(255, 255, 255, 0.04);
@@ -61,7 +62,18 @@ body {
     "workspace";
   block-size: 100dvb;
   inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: clip;
   background: #000000;
+}
+
+button,
+summary,
+.chip-btn,
+.mode-tab,
+.subtab-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Centered Single-Row Frosted Glass Header */
@@ -71,7 +83,7 @@ body {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
-  padding: 0.48rem 1rem;
+  padding: max(0.48rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 0.48rem max(1rem, env(safe-area-inset-left, 0px));
   border-block-end: 1px solid var(--glass-border);
   background: linear-gradient(to bottom var(--in-oklab), rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
   backdrop-filter: blur(22px) saturate(140%);
@@ -80,6 +92,7 @@ body {
 }
 
 .brand {
+  grid-area: auto;
   justify-self: start;
   display: flex;
   align-items: center;
@@ -376,10 +389,33 @@ body {
 
 @media (max-width: 980px) {
   .top-bar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    padding: 0.5rem 0.75rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand actions"
+      "tabs tabs";
+    gap: 0.45rem 0.65rem;
+    padding: max(0.5rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+
+  .brand {
+    grid-area: brand;
+  }
+
+  .header-actions {
+    grid-area: actions;
+  }
+
+  .mode-tabs {
+    grid-area: tabs;
+    justify-self: center;
+    inline-size: min(100%, 520px);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mode-tab {
+    justify-content: center;
+    white-space: nowrap;
   }
 }
 
@@ -418,15 +454,33 @@ summary:focus-visible {
 
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(440px, 60dvb) auto;
+    grid-template-rows: minmax(420px, 60dvb) auto;
     grid-template-areas:
       "stage"
       "inspector";
   }
 
   .workspace.is-inspector-hidden {
-    grid-template-rows: minmax(540px, calc(100dvb - 60px));
+    grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "stage";
+  }
+
+  .app-shell:has(.workspace.is-inspector-hidden) {
+    block-size: 100dvb;
+  }
+
+  .stage-pane {
+    border-inline-end: none;
+    border-block-end: 1px solid var(--glass-border);
+  }
+
+  .workspace.is-inspector-hidden .stage-pane {
+    border-block-end: none;
+  }
+
+  .inspector-pane {
+    overflow-y: visible;
+    padding: 0.8rem max(0.8rem, env(safe-area-inset-right, 0px)) max(1.1rem, env(safe-area-inset-bottom, 0px)) max(0.8rem, env(safe-area-inset-left, 0px));
   }
 }
 
@@ -449,6 +503,11 @@ summary:focus-visible {
   min-block-size: 0;
   overflow: clip;
   background: #000000;
+  touch-action: none;
+}
+
+.canvas-host canvas {
+  touch-action: none;
 }
 
 .canvas-labels-overlay {
@@ -816,6 +875,9 @@ summary:focus-visible {
   border-inline: 2px solid rgba(255, 255, 255, 0.28);
   border-radius: 9px;
   background: var(--glass-well);
+  max-inline-size: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .matrix-cell {
@@ -1096,7 +1158,9 @@ summary:focus-visible {
   border: 1px solid var(--glass-border);
   border-radius: 9px;
   padding: 0.62rem 0.75rem;
+  max-inline-size: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   min-inline-size: 0;
   margin-block: 0.4rem;
 }
@@ -1164,7 +1228,9 @@ summary:focus-visible {
   border-radius: 9px;
   padding: 0.58rem 0.75rem;
   margin-block-start: 0.5rem;
+  max-inline-size: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .eigen-card.c1 {
@@ -1175,6 +1241,251 @@ summary:focus-visible {
 }
 .eigen-card.c3 {
   border-inline-start-color: var(--magenta);
+}
+
+/* Phone Layout (<= 640px) */
+@media (max-width: 640px) {
+  .top-bar {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.4rem 0.5rem;
+    padding: max(0.45rem, env(safe-area-inset-top, 0px)) max(0.6rem, env(safe-area-inset-right, 0px)) 0.45rem max(0.6rem, env(safe-area-inset-left, 0px));
+  }
+
+  .brand {
+    padding-inline: 0.2rem;
+  }
+
+  /* Keep the h1 accessible while giving the preset picker full width on phones. */
+  .brand h1 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .header-actions {
+    inline-size: 100%;
+    justify-self: stretch;
+    gap: 0.4rem;
+  }
+
+  .preset-trigger {
+    flex: 1 1 auto;
+    inline-size: auto;
+    min-inline-size: 0;
+    min-block-size: 38px;
+    padding: 0.4rem 0.68rem;
+    font-size: 0.8rem;
+  }
+
+  .dashboard-toggle-btn {
+    inline-size: 38px;
+    block-size: 38px;
+    border-radius: 10px;
+  }
+
+  .mode-tabs {
+    inline-size: 100%;
+    gap: 0.18rem;
+    padding: 0.2rem;
+  }
+
+  .mode-tab {
+    flex-direction: column;
+    gap: 0.16rem;
+    padding: 0.36rem 0.18rem;
+    font-size: 0.65rem;
+    line-height: 1.1;
+    min-block-size: 46px;
+  }
+
+  .mode-tab[aria-selected="true"]::after {
+    inset: auto 18% 2px;
+  }
+
+  .preset-popover {
+    position: fixed;
+    position-area: none;
+    position-try-fallbacks: none;
+    inset: auto;
+    margin: 0;
+    inline-size: auto;
+    max-block-size: min(62dvb, 460px);
+    padding: 0.5rem;
+  }
+
+  .preset-option-btn {
+    min-block-size: 44px;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.86rem;
+  }
+
+  .workspace {
+    grid-template-rows: minmax(360px, 56dvb) auto;
+  }
+
+  .workspace.is-inspector-hidden {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .stage-hud-top {
+    inset: 0.55rem max(0.55rem, env(safe-area-inset-right, 0px)) auto max(0.55rem, env(safe-area-inset-left, 0px));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.42rem;
+  }
+
+  .hud-math-badge {
+    align-self: flex-start;
+    padding: 0.34rem 0.58rem;
+    font-size: 0.72rem;
+    border-radius: 10px;
+  }
+
+  .hud-math-badge .katex {
+    font-size: 0.88em;
+  }
+
+  .hud-toggles {
+    align-self: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-inline-size: 100%;
+    padding: 0.2rem;
+    gap: 0.2rem;
+  }
+
+  .hud-toggles::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip-btn {
+    flex: none;
+    padding: 0.34rem 0.64rem;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .canvas-label-pill {
+    font-size: 0.86rem;
+  }
+
+  .stage-hud-bottom {
+    inset: auto max(0.55rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.55rem, env(safe-area-inset-left, 0px));
+  }
+
+  .stage-info-drawer {
+    padding: 0.48rem 0.65rem;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .stage-narrator {
+    flex: 1 1 100%;
+    font-size: 0.75rem;
+  }
+
+  .transport-bar {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.48rem max(0.6rem, env(safe-area-inset-right, 0px)) max(0.52rem, env(safe-area-inset-bottom, 0px)) max(0.6rem, env(safe-area-inset-left, 0px));
+  }
+
+  .transport-bar.is-collapsed {
+    inset: auto auto max(0.7rem, env(safe-area-inset-bottom, 0px)) max(0.7rem, env(safe-area-inset-left, 0px));
+    padding: 0;
+  }
+
+  .transport-main {
+    flex-wrap: wrap;
+    gap: 0.38rem;
+  }
+
+  .scrubber-wrap {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .scrubber-wrap input[type="range"] {
+    min-block-size: 28px;
+  }
+
+  .btn-icon {
+    inline-size: 38px;
+    block-size: 36px;
+  }
+
+  .panel-card {
+    padding: 0.78rem 0.82rem;
+    border-radius: 13px;
+  }
+
+  .matrix-editor-row {
+    gap: 0.7rem;
+  }
+
+  /* 16px prevents iOS Safari from auto-zooming on input focus. */
+  .matrix-cell {
+    inline-size: clamp(46px, 14vw, 60px);
+    min-block-size: 40px;
+    font-size: 1rem;
+    padding: 0.3rem 0.18rem;
+  }
+
+  .vector-editor-box {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.7rem;
+  }
+
+  .vector-editor-box > .panel-title {
+    flex: 1 0 100%;
+  }
+
+  .subtab-btn {
+    min-block-size: 42px;
+    font-size: 0.82rem;
+  }
+
+  .step-item {
+    min-block-size: 42px;
+    padding: 0.52rem 0.68rem;
+  }
+
+  .param-row input[type="range"] {
+    min-block-size: 28px;
+  }
+
+  .param-quick .chip-btn {
+    padding: 0.38rem 0.72rem;
+  }
+
+  .math-block {
+    padding: 0.52rem 0.6rem;
+  }
+
+  .math-block .katex-display {
+    font-size: 0.88em;
+  }
+}
+
+/* Compact landscape phones */
+@media (max-height: 500px) and (orientation: landscape) {
+  .workspace.is-inspector-hidden {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .top-bar {
+    padding-block: 0.32rem;
+    min-block-size: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
