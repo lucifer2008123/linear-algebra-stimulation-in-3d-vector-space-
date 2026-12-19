@@ -232,4 +232,43 @@ describe('Math edge-case audit', () => {
     });
     expect(midExp.stageCaption).toContain('back-substitution');
   });
+
+  it('provides non-empty plain-English guides and glossaries for every preset', () => {
+    const seenTitles = new Set<string>();
+    for (const p of PRESETS) {
+      const mat = p.buildMatrix
+        ? p.buildMatrix(Object.fromEntries((p.params ?? []).map((x) => [x.key, x.defaultValue])))
+        : p.matrix;
+      const echelon =
+        p.mode === 'ref' || p.mode === 'systems'
+          ? computeEchelon(matrixFromNumbers(mat), {
+              mode: p.echelonKind ?? 'ref',
+              isAugmented: Boolean(p.isAugmented),
+            })
+          : null;
+      const transform = p.mode === 'transform' ? analyzeTransform(mat, p.testVector ?? [2, 1, 3]) : null;
+      const eigen = p.mode === 'eigen' ? solveEigen(mat) : null;
+      const paramValues = Object.fromEntries((p.params ?? []).map((x) => [x.key, x.defaultValue]));
+      const exp = buildExplanation({
+        mode: p.mode,
+        preset: p,
+        echelonKind: p.echelonKind,
+        paramValues,
+        t: 1,
+        stepIndex: 0,
+        matrix: mat,
+        echelon,
+        transform,
+        eigen,
+      });
+      expect(exp.simpleGuide.plainTitle.length, `${p.id} plainTitle`).toBeGreaterThan(10);
+      expect(exp.simpleGuide.inPlainEnglish.length, `${p.id} inPlainEnglish`).toBeGreaterThan(25);
+      expect(exp.simpleGuide.analogy.length, `${p.id} analogy`).toBeGreaterThan(15);
+      expect(exp.simpleGuide.watchFor.length, `${p.id} watchFor`).toBeGreaterThan(15);
+      expect(exp.glossary.length, `${p.id} glossary`).toBeGreaterThanOrEqual(5);
+      seenTitles.add(exp.simpleGuide.plainTitle);
+    }
+    // Every built-in preset must have its own tailored plain-English title (not one shared fallback).
+    expect(seenTitles.size).toBe(PRESETS.length);
+  });
 });

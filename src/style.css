@@ -830,11 +830,41 @@ summary:focus-visible {
   color: var(--text-muted);
 }
 
+.preset-summary-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
 .preset-summary {
   margin: 0;
   font-size: 0.81rem;
   line-height: 1.45;
-  color: #d4d4d8;
+  color: #e4e4e7;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.explain-shortcut-btn {
+  appearance: none;
+  flex: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fafafa;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 0.24rem 0.62rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-expo), border-color 0.2s var(--ease-out-expo);
+}
+
+.explain-shortcut-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 .preset-note {
@@ -966,6 +996,91 @@ summary:focus-visible {
 }
 
 /* Guide Card Inside Dashboard */
+.simple-story-card {
+  margin-block-end: 0.9rem;
+  padding: 0.78rem 0.88rem;
+  border-radius: 12px;
+  background: linear-gradient(155deg var(--in-oklab), rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-inline-start: 3px solid rgba(250, 204, 21, 0.82);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.simple-story-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  text-wrap: balance;
+}
+
+.simple-story-text {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.56;
+  color: #e4e4e7;
+}
+
+.simple-story-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-block-start: 0.48rem;
+  border-block-start: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.simple-story-meta-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  font-size: 0.79rem;
+  line-height: 1.48;
+  color: #d4d4d8;
+}
+
+.simple-story-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.glossary-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+}
+
+.glossary-row {
+  padding-block-end: 0.42rem;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.glossary-row:last-child {
+  padding-block-end: 0;
+  border-block-end: none;
+}
+
+.glossary-row dt {
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-block-end: 0.12rem;
+}
+
+.glossary-row dd {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
 .guide-heading {
   margin: 0 0 0.55rem;
   font-size: 0.96rem;

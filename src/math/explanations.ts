@@ -1,10 +1,13 @@
 import type { EchelonResult } from './echelon';
 import type { EigenResult } from './eigen';
 import type { PresetDefinition, TopicMode } from './presets';
+import { getSimpleGuide, PLAIN_GLOSSARY, type GlossaryEntry, type SimpleProblemGuide } from './simpleGuides';
 import type { TransformResult } from './transform';
 
 export interface ExplanationBundle {
   stageCaption: string;
+  simpleGuide: SimpleProblemGuide;
+  glossary: GlossaryEntry[];
   whatYouSeeTitle: string;
   whatYouSeePoints: string[];
   howToReadControls: string[];
@@ -22,6 +25,7 @@ export function buildExplanation(args: {
   mode: TopicMode;
   preset?: PresetDefinition;
   echelonKind?: 'ref' | 'rref';
+  paramValues?: Record<string, number>;
   t: number;
   stepIndex: number;
   matrix: number[][];
@@ -29,7 +33,9 @@ export function buildExplanation(args: {
   transform: TransformResult | null;
   eigen: EigenResult | null;
 }): ExplanationBundle {
-  const { mode, preset, echelonKind, t, stepIndex, matrix, echelon, transform, eigen } = args;
+  const { mode, preset, echelonKind, paramValues, t, stepIndex, matrix, echelon, transform, eigen } = args;
+  const simpleGuide = getSimpleGuide({ mode, preset, paramValues, echelon, transform, eigen });
+  const glossary = PLAIN_GLOSSARY[mode];
 
   if (mode === 'transform' && transform) {
     const tx = transform;
@@ -38,64 +44,71 @@ export function buildExplanation(args: {
 
     let stageCaption = '';
     if (t < 0.04) {
-      stageCaption = `Initial space (0%): green î, coral ĵ, blue k̂ form the unit cube, and white v = [${fmt(tx.v[0])}, ${fmt(tx.v[1])}, ${fmt(tx.v[2])}]ᵀ.`;
+      stageCaption = `Starting point (0%): green, coral, and blue arrows form a normal 1×1×1 box. White arrow v starts at (${fmt(tx.v[0])}, ${fmt(tx.v[1])}, ${fmt(tx.v[2])}).`;
     } else if (t < 0.96) {
-      stageCaption = `Animating (${pct}%): columns of A pull the basis vectors and unit cube; white v follows the yellow arc toward Av.`;
+      stageCaption = `Moving (${pct}%): watch the box shift and the white arrow glide along the yellow path toward its new spot!`;
     } else if (rot.kind === 'pure-rotation' && rot.matrixAxis) {
-      stageCaption = `Pure rotation (${fmt(rot.matrixAngleDeg, 1)}°) around yellow axis [${fmt(rot.matrixAxis[0])}, ${fmt(rot.matrixAxis[1])}, ${fmt(rot.matrixAxis[2])}]ᵀ — lengths & angles preserved.`;
+      stageCaption = `Pure spin (${fmt(rot.matrixAngleDeg, 1)}°) around the yellow pole (${fmt(rot.matrixAxis[0])}, ${fmt(rot.matrixAxis[1])}, ${fmt(rot.matrixAxis[2])}) — sizes stay exact.`;
     } else if (rot.kind === 'singular') {
-      stageCaption = `Singular collapse (rank ${tx.rank}): the 3D unit cube squashes onto a ${tx.rank === 2 ? 'flat 2D plane' : tx.rank === 1 ? '1D line' : 'single point'}.`;
+      stageCaption = `Squashed flat! The 3D box gets pressed into a ${
+        tx.rank === 2 ? 'paper-thin 2D sheet' : tx.rank === 1 ? 'single 1D line' : 'single dot at the center'
+      } (rank ${tx.rank}).`;
+    } else if (tx.determinant < 0) {
+      stageCaption = `Mirror-flipped! White arrow landed at (${fmt(tx.transformedV[0])}, ${fmt(tx.transformedV[1])}, ${fmt(tx.transformedV[2])}); volume scale ×${fmt(Math.abs(tx.determinant))}.`;
     } else {
-      stageCaption = `Transformed: v landed at [${fmt(tx.transformedV[0])}, ${fmt(tx.transformedV[1])}, ${fmt(tx.transformedV[2])}]ᵀ (swung ${fmt(rot.vectorSwingAngleDeg, 1)}°; volume scale |det| = ${fmt(Math.abs(tx.determinant))}).`;
+      stageCaption = `Done! White arrow moved to (${fmt(tx.transformedV[0])}, ${fmt(tx.transformedV[1])}, ${fmt(tx.transformedV[2])}) — turned ${fmt(rot.vectorSwingAngleDeg, 1)}°, box volume ×${fmt(Math.abs(tx.determinant))}.`;
     }
 
     const points: string[] = [
-      `<strong>Columns = Where Basis Arrows Land:</strong> Column 1 moves green <code>î</code> to <code>[${fmt(tx.iPrime[0])}, ${fmt(tx.iPrime[1])}, ${fmt(tx.iPrime[2])}]ᵀ</code>, Column 2 moves coral <code>ĵ</code>, and Column 3 moves blue <code>k̂</code>. Notice the cyan unit cube morphs with them.`,
+      `<strong>The 3 columns are landing spots:</strong> Column 1 tells the green arrow where to go (<code>(${fmt(tx.iPrime[0])}, ${fmt(tx.iPrime[1])}, ${fmt(tx.iPrime[2])})</code>), Column 2 moves coral, and Column 3 moves blue. The cyan box moves right along with them.`,
     ];
 
     if (rot.matrixAxis && rot.matrixAngleDeg > 0.5) {
       points.push(
-        `<strong>How Space Rotates (Yellow Axis &amp; Arc):</strong> ${
+        `<strong>Yellow line = the spinning pole:</strong> ${
           rot.kind === 'pure-rotation'
-            ? `Matrix A is an exact 3D rotation of <strong>${fmt(rot.matrixAngleDeg, 1)}°</strong> around the yellow line <code>[${fmt(rot.matrixAxis[0])}, ${fmt(rot.matrixAxis[1])}, ${fmt(rot.matrixAxis[2])}]ᵀ</code>.`
+            ? `Everything turns cleanly by <strong>${fmt(rot.matrixAngleDeg, 1)}°</strong> around the yellow line — just like a globe on a tilted rod.`
             : rot.kind === 'reflection'
-            ? `Matrix A flips orientation (<code>det &lt; 0</code>) with a <strong>${fmt(rot.matrixAngleDeg, 1)}°</strong> improper rotation around the yellow axis.`
-            : `Polar decomposition (<code>A = R·S</code>) shows the rotational part spins space by <strong>${fmt(rot.matrixAngleDeg, 1)}°</strong> around the yellow axis while stretching/shearing along perpendicular axes.`
+            ? `The space flips like a mirror (<code>det &lt; 0</code>) with a <strong>${fmt(rot.matrixAngleDeg, 1)}°</strong> turn around the yellow line.`
+            : `Even a messy stretch/lean splits into a spin of <strong>${fmt(rot.matrixAngleDeg, 1)}°</strong> around the yellow line plus some stretching (called <em>polar decomposition</em>).`
         }`
       );
     } else if (rot.kind === 'singular') {
       points.push(
-        `<strong>Why Space Collapsed (Rank ${tx.rank}):</strong> Because <code>det(A) = 0</code>, the transformed basis arrows are linearly dependent — the 3D cyan cube flattens into ${
-          tx.rank === 2 ? 'a 2D plane' : tx.rank === 1 ? 'a 1D line' : 'the origin'
-        }.`
+        `<strong>Why did it collapse?</strong> At least one direction got wiped out (<code>det = 0</code>), so the 3D cyan box had to squash into ${
+          tx.rank === 2 ? 'a flat 2D sheet' : tx.rank === 1 ? 'one straight line' : 'a single dot'
+        }. That count of surviving dimensions is the <em>rank</em> (${tx.rank}).`
       );
     } else {
       points.push(
-        `<strong>Pure Scaling (No Rotation):</strong> The matrix scales along the coordinate axes without twisting space (rotation angle = 0°).`
+        `<strong>Pure stretching (no spin):</strong> The matrix simply pulls or shrinks arrows along the axes without turning space (0° twist).`
       );
     }
 
     points.push(
-      `<strong>Your Vector v → Av (White Arrow + Yellow Trail):</strong> <code>v</code> swings by <strong>${fmt(rot.vectorSwingAngleDeg, 1)}°</strong>${
+      `<strong>Follow the white arrow (v → Av):</strong> Your test arrow swings <strong>${fmt(rot.vectorSwingAngleDeg, 1)}°</strong>${
         rot.vectorSwingAxis
-          ? ` around perpendicular axis <code>v × Av = [${fmt(rot.vectorSwingAxis[0])}, ${fmt(rot.vectorSwingAxis[1])}, ${fmt(rot.vectorSwingAxis[2])}]ᵀ</code>`
-          : ' (zero swing — v lies on an invariant line)'
-      } and scales in length by <strong>${fmt(rot.vectorLengthScale)}×</strong>.`
+          ? ` along the curved yellow trail`
+          : ' (no swing — it already sat on an un-tilted line!)'
+      } and grows/shrinks to <strong>${fmt(rot.vectorLengthScale)}×</strong> its original length.`
     );
 
     return {
       stageCaption,
-      whatYouSeeTitle: 'What You Are Seeing in 3D',
+      simpleGuide,
+      glossary,
+      whatYouSeeTitle: 'What You Are Seeing on Screen',
       whatYouSeePoints: points,
       howToReadControls: [
-        'Drag the 3D space to orbit around the origin, scroll to zoom, and toggle <code>Cube</code>, <code>Box</code>, or <code>Axis</code> in the top-right glass capsule.',
-        'Expand the bottom controls pill and scrub <code>t = 0.00 → 1.00</code> (or hit <code>Replay</code>) to watch how each coordinate component of <code>v</code> rides along <code>i\'</code>, <code>j\'</code>, and <code>k\'</code>.',
-        'Open the right panel to edit any cell in <code>Matrix A</code> or <code>Test Vector v</code> and see the 3D motion and dot-product calculation update live.',
+        'Drag with one finger (or mouse) to look around from any angle; pinch (or scroll) to zoom in and out.',
+        'Tap the bottom-left arrow button to open the playback slider and drag <code>t</code> from <code>0</code> (before) to <code>1</code> (after).',
+        'Toggle <code>Cube</code>, <code>Box</code>, or <code>Axis</code> in the top-right pill to declutter the picture, or switch to the <code>Calculation</code> tab to see the step-by-step arithmetic.',
       ],
-      conceptDeepDiveTitle: 'Why Linear Transformations Work This Way',
+      conceptDeepDiveTitle: 'Why knowing just 3 arrows tells you everything',
       conceptDeepDiveBody: [
-        'A linear transformation keeps grid lines parallel, evenly spaced, and the origin fixed. Because of linearity, knowing where just the three basis vectors <code>î, ĵ, k̂</code> land completely determines where <em>every</em> vector in 3D space lands: <code>A(x·î + y·ĵ + z·k̂) = x·i\' + y·j\' + z·k\'</code>.',
-        'The determinant <code>|det(A)|</code> measures how much the cyan unit cube\'s volume (or 2D area) grows or shrinks. If <code>det(A) &lt; 0</code>, space was turned inside-out like a mirror; if <code>det(A) = 0</code>, at least one dimension was crushed flat.',
+        'Because a matrix moves space smoothly without bending straight lines or moving the center dot, once you know where the 3 starter arrows (green, coral, blue) land, you automatically know where <em>every single arrow</em> in 3D space lands!',
+        'For example, the white arrow starts at <code>x</code> steps green + <code>y</code> steps coral + <code>z</code> steps blue. After the move, it simply lands at <code>x</code> steps along the new green + <code>y</code> along the new coral + <code>z</code> along the new blue.',
+        'The volume number (<em>determinant</em>) simply tells you how many times bigger or smaller the cyan box gets: <code>0</code> means squashed flat, and a negative number means flipped like a mirror.',
       ],
     };
   }
@@ -109,50 +122,56 @@ export function buildExplanation(args: {
     const activeKind = (echelonKind ?? preset?.echelonKind ?? 'ref').toUpperCase();
     let stageCaption = '';
     if (stepIndex === 0) {
-      stageCaption = `Initial matrix: each colored arrow R₁, R₂, R₃ represents a row vector (first 3 coords). Watch them simplify into echelon staircase form.`;
+      stageCaption = `Start: each colored arrow shows one row of numbers. Step forward to remove copycats and count how many real rows remain.`;
     } else if (stepIndex === total - 1) {
-      stageCaption = `Final ${activeKind}: ${rank} nonzero pivot row${rank === 1 ? '' : 's'} remain → Rank(A) = ${rank} (${rank >= 3 ? 'full 3D span' : rank === 2 ? 'flat 2D plane' : '1D line'}).`;
+      stageCaption = `Final ${activeKind}: ${rank} real row${rank === 1 ? '' : 's'} survived → Rank = ${rank} (${
+        rank >= 3 ? 'full 3D space' : rank === 2 ? 'flat 2D sheet' : '1D line'
+      }).`;
     } else if (step.operationText.startsWith('Swap')) {
-      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — reordering rows places a nonzero pivot on top without changing the row span.`;
+      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — just reordering rows so a nonzero leader sits on top. Nothing is lost!`;
     } else if (step.operationText.startsWith('Scale')) {
-      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — scaling normalizes the leading pivot to 1 while keeping the row on the same line.`;
+      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — dividing to make the row leader a tidy 1 while keeping the same direction.`;
     } else if (step.phase === 'rref') {
-      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — clearing above the pivot (back-substitution) keeps the exact same row space.`;
+      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — clearing numbers above the leader (back-substitution) to make the grid super tidy.`;
     } else {
-      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — eliminating below the pivot keeps the exact same row space while clearing lower coordinates.`;
+      stageCaption = `Step ${stepIndex + 1}/${total}: ${step.operationText} — subtracting a copy of an upper row to turn lower entries into zeros.`;
     }
 
     const points: string[] = [
-      `<strong>Colored Arrows (R₁, R₂, R₃):</strong> Each arrow plots a row of the matrix at the current step. Row operations swap, scale, or subtract multiples of one row from another to create zeros under each leading pivot.`,
-      `<strong>Cyan Span Shape = Geometric Rank:</strong> Watch the shaded span as you step forward: ${
+      `<strong>Colored arrows = rows of the table:</strong> Green (Row 1), coral (Row 2), and blue (Row 3) point to the numbers in each row. We do safe cleanup moves to clear out overlapping parts.`,
+      `<strong>Cyan shape = how much real room the rows cover (rank):</strong> ${
         rank === 1
-          ? 'only 1 independent row remains, so the space collapses to a <strong>1D line (Rank 1)</strong>.'
+          ? 'Only <strong>1</strong> arrow survives without repeating another, so they only cover a <strong>1D straight line (Rank 1)</strong>.'
           : rank === 2
-          ? 'one row became all zeros (<code>[0, 0, 0]</code>), meaning it was a hidden combination of the others — the rows span a flat <strong>2D plane (Rank 2)</strong>.'
-          : `all <strong>${rank}</strong> pivot rows survive independently, spanning ${rank >= 4 ? '4D space (projected into 3D here)' : 'full <strong>3D volume (Rank 3)</strong>'}.`
+          ? 'One row turned into all zeros (<code>[0, 0, 0]</code>) — proving it was a copycat mix of the others! So the rows only cover a <strong>flat 2D sheet (Rank 2)</strong>.'
+          : `All <strong>${rank}</strong> rows survive independently, filling ${
+              rank >= 4 ? '<strong>4D space</strong> (shadowed into 3D here)' : 'full <strong>3D space (Rank 3)</strong>'
+            }.`
       }`,
-      `<strong>Why Rank = Pivot Count:</strong> Every nonzero row left in Row Echelon Form has its own "staircase" leading pivot in a new column, proving none of those rows can cancel each other out.`,
+      `<strong>Simple rule:</strong> After tidying the rows into a staircase, just count how many rows are <em>not</em> all zeros. That count is the <strong>rank</strong>.`,
     ];
 
     if (cols >= 4) {
       points.push(
-        `<strong>Note on ${matrix.length}×${cols} Matrices:</strong> The math panel computes all ${cols} columns with exact rational fractions, while the 3D canvas plots the first 3 coordinates <code>(x₁, x₂, x₃)</code>.`
+        `<strong>Heads-up on bigger grids (${matrix.length}×${cols}):</strong> We can only draw 3 directions on screen, so the 3D arrows show the first 3 numbers of each row while the <code>Calculation</code> tab tracks all ${cols} columns with exact fractions.`
       );
     }
 
     return {
       stageCaption,
-      whatYouSeeTitle: 'How to Read Row Echelon & Rank in 3D',
+      simpleGuide,
+      glossary,
+      whatYouSeeTitle: 'How to Read Staircase Cleanup in 3D',
       whatYouSeePoints: points,
       howToReadControls: [
-        'Expand the bottom controls pill to step through row operations one move at a time with Previous, Play, and Next icons.',
-        'Switch between <code>REF</code> (zeros below pivots) and <code>RREF</code> (leading 1s + zeros above and below pivots) in the Matrix header.',
-        'Click any row in the <em>All Row Operations</em> list to jump directly to that step and inspect the exact fraction arithmetic.',
+        'Tap the bottom-left arrow to expand the step bar, then press <code>Next</code> or <code>Play</code> to watch one cleanup move at a time.',
+        'Switch between <code>REF</code> (zeros only below the staircase) and <code>RREF</code> (clean 1s with zeros both above and below) at the top of the Matrix card.',
+        'Tap any row in <em>All Row Operations</em> on the <code>Calculation</code> tab to jump right to that exact moment.',
       ],
-      conceptDeepDiveTitle: 'Why Row Operations Never Change the Rank',
+      conceptDeepDiveTitle: 'Why cleanup moves never cheat or lose information',
       conceptDeepDiveBody: [
-        'Swapping two rows, multiplying a row by a nonzero number, or adding a multiple of one row to another are all reversible moves. They change how the row vectors look, but never change the subspace (line, plane, or 3D space) that the rows span.',
-        'Once the matrix reaches Row Echelon Form, any redundant rows have turned into all-zero rows, so simply counting the remaining nonzero pivot rows gives the exact rank and dimension of both the row space and column space.',
+        'Imagine you have 3 clues written on index cards. Swapping card order, doubling a card, or subtracting one card from another never throws away any real clue — you could always undo the move!',
+        'When a row becomes <code>[0, 0, 0]</code>, it simply means that card never had anything new on it — it was just a copycat blend of the other cards. Counting the leftover nonzero rows gives the true number of unique directions (<em>rank</em>).',
       ],
     };
   }
@@ -164,46 +183,52 @@ export function buildExplanation(args: {
     const nullity = echelon.nullity;
 
     const cols = matrix[0]?.length ?? 0;
-    const sliceNote = cols >= 5 ? ' (3D plots the x₁, x₂, x₃ slice)' : '';
+    const sliceNote = cols >= 5 ? ' (3D shows a 3-number slice)' : '';
     let stageCaption = '';
     if (!consistent) {
-      stageCaption = `Inconsistent: rank(A) = ${rankA} ≠ rank([A|B]) = ${rankAug}. No point touches all planes at once${sliceNote}.`;
+      stageCaption = `No solution! The three flat sheets never all touch at the same spot (rank ${rankA} ≠ ${rankAug})${sliceNote}.`;
     } else if (nullity === 0) {
-      stageCaption = `Consistent & Unique: all 3 colored planes intersect cleanly at the single gold solution point${sliceNote}.`;
+      stageCaption = `One exact answer: all three colored sheets cross at the single glowing gold dot${sliceNote}.`;
     } else if (nullity === 1) {
-      stageCaption = `Infinitely Many Solutions (1 free variable): the planes meet along the glowing gold line${sliceNote}.`;
+      stageCaption = `Endless answers along a line: the sheets all meet along the glowing gold rail${sliceNote}.`;
     } else {
-      stageCaption = `Infinitely Many Solutions (${nullity} free variables): equations overlap into a shared gold solution plane${sliceNote}.`;
+      stageCaption = `Endless answers across a flat sheet: equations overlap on a glowing gold plane${sliceNote}.`;
     }
 
     const points: string[] = [
-      `<strong>Each Equation is a Colored 3D Plane:</strong> Row 1 (green), Row 2 (coral), and Row 3 (blue) each represent <code>a₁x + a₂y + a₃z = b</code>. A solution <code>(x, y, z)</code> must lie on <em>all three planes simultaneously</em>.`,
+      `<strong>Each equation is one colored flat sheet:</strong> Green (Row 1), coral (Row 2), and blue (Row 3) are flat walls in 3D. An answer must touch <em>all three sheets at the exact same moment</em>.`,
       consistent
         ? nullity === 0
-          ? `<strong>Gold Dot = Unique Solution:</strong> Because <code>rank(A) = rank([A|B]) = ${rankA}</code> with 0 free variables, the three planes cross at one single point.`
-          : `<strong>Gold ${nullity === 1 ? 'Line' : 'Plane'} = Infinite Solutions:</strong> Because <code>rank(A) = rank([A|B]) = ${rankA} &lt; ${matrix[0].length - 1}</code>, there ${nullity === 1 ? 'is 1 free variable (t)' : `are ${nullity} free variables (s, t)`}, giving a whole ${nullity === 1 ? 'line' : 'plane'} of intersection.`
-        : `<strong>No Gold Intersection (Inconsistent):</strong> Elimination produced a contradiction like <code>0 = nonzero</code>, so <code>rank(A) = ${rankA} &lt; rank([A|B]) = ${rankAug}</code>. Geometrically, the planes form parallel sheets or a hollow triangular prism with zero shared points.`,
+          ? `<strong>Gold dot = the only spot that works:</strong> All three sheets slice cleanly across each other at one unique corner point.`
+          : `<strong>Gold ${nullity === 1 ? 'line' : 'sheet'} = lots of answers work:</strong> Because ${
+              nullity === 1 ? 'one rule repeats part of another' : 'rules overlap heavily'
+            }, you get ${nullity === 1 ? '1 free dial (t)' : `${nullity} free dials (s, t)`} to slide anywhere along the glowing intersection.`
+        : `<strong>No gold shape = impossible puzzle:</strong> Cleanup hit a contradiction like <code>0 = nonzero</code> (meaning the sheets run parallel or form a hollow triangle gap with zero shared points).`,
     ];
 
     if (preset?.id === 'q7' || preset?.id === 'q8') {
       points.push(
-        `<strong>Try the Parameter Sliders:</strong> Drag <code>${preset.id === 'q7' ? 'λ' : 'a and b'}</code> or click the quick-jump chips to watch the planes tilt until they snap into parallel/coincident alignments and flip the rank!`
+        `<strong>Play with the dials:</strong> Drag <code>${
+          preset.id === 'q7' ? 'λ' : 'a and b'
+        }</code> (or tap the quick preset chips) to watch the colored sheets tilt and snap between 1 dot, an endless gold line, or no solution at all!`
       );
     }
 
     return {
       stageCaption,
-      whatYouSeeTitle: 'Seeing Linear Systems as Intersecting Planes',
+      simpleGuide,
+      glossary,
+      whatYouSeeTitle: 'Seeing Equations as Intersecting Sheets',
       whatYouSeePoints: points,
       howToReadControls: [
-        'Orbit the 3D scene to look down the edge of the translucent planes — from the side you can clearly see whether they meet at a point, share a line, or form a hollow gap.',
-        'Step through RREF with <code>Next</code> / <code>Prev</code>: notice how row reduction replaces tilted planes with simpler horizontal/vertical planes that have the <em>exact same intersection</em>.',
-        'Toggle <code>Planes</code> off if you only want to inspect the gold solution point/line and projection box.',
+        'Drag the 3D scene sideways so you look straight along the edge of the colored sheets — gaps and crossings become super obvious!',
+        'Click <code>Next</code> to watch cleanup replace tilted sheets with simpler horizontal/vertical sheets that still cross at the <em>exact same gold spot</em>.',
+        'Tap <code>Planes</code> off at the top-right if you only want to see the glowing gold answer clearly.',
       ],
-      conceptDeepDiveTitle: 'The Rank Consistency Rule: rank(A) vs rank([A|B])',
+      conceptDeepDiveTitle: 'The easy check for whether an answer exists',
       conceptDeepDiveBody: [
-        'A system <code>Ax = b</code> asks whether the target vector <code>b</code> can be built from the columns of <code>A</code>. If adding column <code>b</code> creates a brand-new pivot in the last column (<code>rank([A|B]) &gt; rank(A)</code>), that corresponds to a row <code>[0 0 0 | c ≠ 0]</code> — meaning <code>0 = c</code>, so no solution exists.',
-        'When <code>rank(A) = rank([A|B]) = r</code>, the system is consistent, and the number of free parameters equals <code>n − r</code> (0 for a point, 1 for a line, 2 for a plane).',
+        'After simplifying, scan the bottom row. If you ever see all zeros on the left and a nonzero number on the right (like <code>0 = 5</code>), that is impossible — so <strong>zero answers exist</strong> (<em>inconsistent</em>).',
+        'If there is no impossible row, an answer <strong>does exist</strong> (<em>consistent</em>)! If every unknown has its own staircase leader, there is <strong>1 unique dot</strong>. Any leftover "free" unknowns turn that dot into a <strong>line</strong> (1 free) or a <strong>flat sheet</strong> (2 free).',
       ],
     };
   }
@@ -214,54 +239,60 @@ export function buildExplanation(args: {
     let stageCaption = '';
 
     if (t < 0.04) {
-      stageCaption = `Before transform (0%): colored lines mark the invariant eigendirections; white v sits on its faint gray span line.`;
+      stageCaption = `Before move (0%): colored lines are the "stubborn" tracks; compare them with the white arrow on its faint gray line.`;
     } else if (t < 0.96) {
-      stageCaption = `Transforming (${pct}%): notice colored eigenvectors slide strictly along their own lines while white v swings off its gray line!`;
+      stageCaption = `Moving (${pct}%): colored arrows stay strictly on their own lines, while the white arrow swings off its gray line!`;
     } else if (eigen.complexPairs.length > 0 && eigen.realEigenpairs.length === 0) {
-      stageCaption = `Complex eigenvalues only: space rotates/spirals so no real direction stays fixed on its own line.`;
+      stageCaption = `Pure swirling/turning: no real straight line stays put — every arrow tilts sideways!`;
     } else if (eigen.isDefective) {
-      stageCaption = `Defective matrix (${eigen.totalGeometricMultiplicity}/${dim} eigenvectors): shear leaves fewer invariant lines than dimensions.`;
+      stageCaption = `Leaning shear: only ${eigen.totalGeometricMultiplicity} of ${dim} lines refuse to tilt — the others slide sideways.`;
     } else {
       const lams = eigen.realEigenpairs.map((p) => fmt(p.eigenvalue, 2)).join(', ');
-      stageCaption = `Eigenvalues λ = ${lams}: each colored eigenvector stayed on its exact span line and scaled by λ.`;
+      stageCaption = `Done! Stretch factors λ = ${lams}: each colored arrow stayed locked on its own track and simply scaled by λ.`;
     }
 
     const points: string[] = [
-      `<strong>The Core Idea (Why Colored Lines Stay Still):</strong> Almost every vector gets knocked sideways when you apply matrix A — watch the <strong>white test vector v</strong> swing off its faint gray line! The glowing <strong>gold, cyan, and magenta lines</strong> are the special <em>eigenvectors</em>: they stay locked on their own line and only stretch or flip by factor <code>λ</code>.`,
+      `<strong>The whole secret in one sentence:</strong> When a matrix moves space, almost every arrow swings sideways — watch the <strong>white arrow</strong> drift off its faint gray path! <em>Eigenvectors</em> (gold, cyan, magenta) are the rare arrows that refuse to turn — they stay glued to their own line.`,
       eigen.realEigenpairs.length > 0
-        ? `<strong>Reading λ on Each Arrow:</strong> If <code>λ &gt; 1</code> the eigenvector stretches outward; if <code>0 &lt; λ &lt; 1</code> it shrinks; if <code>λ &lt; 0</code> it reverses to the opposite side of its line; if <code>λ = 0</code> it collapses to the origin.`
-        : `<strong>Why No Real Lines Appear:</strong> This matrix rotates vectors in a plane without flipping or locking any direction, producing complex conjugate eigenvalues <code>a ± bi</code>.`,
+        ? `<strong>What the stretch number (λ) tells you:</strong> Bigger than <code>1</code> = grows longer; between <code>0</code> and <code>1</code> = shrinks; <code>negative</code> = flips backward across the center; <code>0</code> = gets crushed straight to (0, 0, 0).`
+        : `<strong>Why no colored lines show up:</strong> This matrix turns every arrow sideways in a circle/spiral, so zero straight lines stay pointed the same way (<em>complex eigenvalues</em>).`,
     ];
 
     if (eigen.isDefective) {
       points.push(
-        `<strong>Why This Matrix is "Defective":</strong> Even though the characteristic polynomial has repeated roots, there are only <strong>${eigen.totalGeometricMultiplicity}</strong> independent eigenvector direction${eigen.totalGeometricMultiplicity === 1 ? '' : 's'} in ${dim}D — shearing collapses the extra directions onto a single line.`
+        `<strong>Why there are fewer tracks than expected ("defective"):</strong> This matrix leans space like a slanted deck of cards, leaving only <strong>${eigen.totalGeometricMultiplicity}</strong> straight line${
+          eigen.totalGeometricMultiplicity === 1 ? '' : 's'
+        } untouched in ${dim}D.`
       );
     }
 
     return {
       stageCaption,
-      whatYouSeeTitle: 'What Eigenvectors Actually Mean in 3D',
+      simpleGuide,
+      glossary,
+      whatYouSeeTitle: 'What Eigenvectors Actually Mean (No Jargon)',
       whatYouSeePoints: points,
       howToReadControls: [
-        'Expand the bottom controls pill and click <code>Replay</code> or drag the <code>t</code> slider: compare the <strong>white vector v</strong> (which rotates off its gray line) against the <strong>colored eigenvectors</strong> (which slide strictly along their colored lines).',
-        'Try setting <code>Test Vector v</code> equal to one of the eigenvectors shown on the Calculation tab — you will see its swing angle drop to <code>0°</code>!',
-        'For <strong>Q9(f)</strong>, drag the <code>α</code> slider to watch the eigenvalues <code>cos α ± sin α</code> shrink and flip across 0.',
+        'Expand the bottom bar and tap <code>Replay</code>: watch the <strong>white arrow</strong> wobble sideways while every <strong>colored arrow</strong> slides straight like a train on a rail.',
+        'Copy one of the eigenvectors from the <code>Calculation</code> tab into <code>Test Vector v</code> — watch its swing drop straight to <code>0°</code>!',
+        'In <strong>Q9(f)</strong>, drag the <code>α</code> slider to watch a stretch number shrink to <code>0</code> and reverse direction!',
       ],
-      conceptDeepDiveTitle: 'Why det(A − λI) = 0 Finds Them',
+      conceptDeepDiveTitle: 'How math finds those stubborn arrows',
       conceptDeepDiveBody: [
-        'Saying <code>Av = λv</code> means <code>(A − λI)v = 0</code>. For a nonzero vector <code>v</code> to collapse to zero under <code>A − λI</code>, the matrix <code>A − λI</code> must squash space down (lose rank), which only happens when its determinant is zero: <code>det(A − λI) = 0</code>.',
-        'Solving that polynomial gives the special scaling factors <code>λ</code> (eigenvalues), and then finding the nullspace of <code>A − λI</code> reveals the exact invariant directions (eigenvectors).',
+        'An eigenvector just obeys a simple rule: <em>Matrix times arrow = number times the same arrow</em> (<code>Av = λv</code>). In plain words: moving it gives the exact same result as just stretching or flipping it by <code>λ</code>!',
+        'To solve for <code>λ</code>, we rearrange that into <code>(A − λI)v = 0</code> and ask: "Which values of <code>λ</code> crush space flat enough that a nonzero arrow lands on zero?" That is all the formula <code>det(A − λI) = 0</code> is really checking.',
       ],
     };
   }
 
   return {
-    stageCaption: 'Interactive 3D Linear Algebra Studio',
-    whatYouSeeTitle: 'Visualization Guide',
-    whatYouSeePoints: ['Select a topic tab above to explore 3D vectors, planes, and step-by-step algebra.'],
-    howToReadControls: ['Orbit by dragging, zoom with scroll wheel, and edit any matrix entry on the right.'],
-    conceptDeepDiveTitle: 'Overview',
-    conceptDeepDiveBody: ['Connect 3D geometry with exact algebraic steps.'],
+    stageCaption: 'Pick any topic above to watch 3D math come alive — no prior math needed!',
+    simpleGuide,
+    glossary,
+    whatYouSeeTitle: 'Simple Guide',
+    whatYouSeePoints: ['Choose any tab above to explore arrows, flat sheets, and step-by-step moves in plain English.'],
+    howToReadControls: ['Drag to orbit, pinch or scroll to zoom, and tap any preset from the top dropdown.'],
+    conceptDeepDiveTitle: 'About This Visualizer',
+    conceptDeepDiveBody: ['Every equation on the screen is paired with its exact 3D shape so you can see what the numbers actually do.'],
   };
 }

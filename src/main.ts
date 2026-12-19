@@ -147,7 +147,7 @@ appRoot.innerHTML = `
         <div class="panel-card" id="editor-card"></div>
         <div class="inspector-subtabs" role="tablist" aria-label="Inspector sections">
           <button type="button" class="subtab-btn" role="tab" id="subtab-calc" data-subtab="calc" aria-selected="true">Calculation</button>
-          <button type="button" class="subtab-btn" role="tab" id="subtab-guide" data-subtab="guide" aria-selected="false">Guide &amp; Intuition</button>
+          <button type="button" class="subtab-btn" role="tab" id="subtab-guide" data-subtab="guide" aria-selected="false">Simple Guide</button>
         </div>
         <div class="panel-card inspector-subpanel" id="calc-card" role="tabpanel" aria-labelledby="subtab-calc"></div>
         <div class="panel-card panel-card-guide inspector-subpanel" id="guide-card" role="tabpanel" aria-labelledby="subtab-guide" hidden></div>
@@ -178,6 +178,7 @@ const subtabCalcBtn = document.getElementById('subtab-calc') as HTMLButtonElemen
 const subtabGuideBtn = document.getElementById('subtab-guide') as HTMLButtonElement;
 const modeTabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-tab'));
 
+let guideGlossaryOpen = false;
 let guideControlsOpen = false;
 let guideDeepDiveOpen = false;
 let isDashboardVisible = false;
@@ -756,7 +757,7 @@ function renderEditor(): void {
       </div>`
       : '';
 
-  const summaryText = preset ? preset.subtitle : 'Edit any entry or switch dimensions below.';
+  const summaryText = getCurrentExplanation().simpleGuide.plainTitle;
   const noteHtml = preset?.unitNote ? `<p class="preset-note">${preset.unitNote}</p>` : '';
 
   editorCard.innerHTML = `
@@ -764,7 +765,10 @@ function renderEditor(): void {
       <h2 class="panel-title">${state.isAugmented ? 'Augmented [A | B]' : 'Matrix A'}${preset ? ` · ${preset.title}` : ''}</h2>
       <div class="editor-controls">${dimButtons}</div>
     </div>
-    <p class="preset-summary">${summaryText}</p>
+    <div class="preset-summary-row">
+      <p class="preset-summary" data-plain-title>${summaryText}</p>
+      <button type="button" class="explain-shortcut-btn" id="explain-simply-btn">Explain simply</button>
+    </div>
     ${noteHtml}
     <div class="matrix-editor-row">
       <div class="matrix-bracket-box" style="grid-template-columns: repeat(${cols}, auto);">
@@ -774,6 +778,11 @@ function renderEditor(): void {
     </div>
     ${paramSliders}
   `;
+
+  document.getElementById('explain-simply-btn')?.addEventListener('click', () => {
+    setActiveSubtab('guide');
+    guideCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
 
   editorCard.querySelectorAll<HTMLInputElement>('[data-r]').forEach((inp) => {
     inp.addEventListener('change', () => {
@@ -1092,6 +1101,7 @@ function getCurrentExplanation() {
     mode: state.mode,
     preset: getPreset(state.presetId),
     echelonKind: state.echelonKind,
+    paramValues: state.paramValues,
     t: state.t,
     stepIndex: state.stepIndex,
     matrix: state.matrix,
@@ -1109,17 +1119,44 @@ function updateStageNarratorOnly(): void {
 function renderExplanations(): void {
   const exp = getCurrentExplanation();
   stageNarrator.textContent = exp.stageCaption;
+  const plainTitleEl = editorCard.querySelector<HTMLElement>('[data-plain-title]');
+  if (plainTitleEl) plainTitleEl.textContent = exp.simpleGuide.plainTitle;
+  const sg = exp.simpleGuide;
 
   guideCard.innerHTML = `
     <div class="panel-header">
-      <h2 class="panel-title">Visualization Guide</h2>
-      <span class="mono-pill">How to Understand It</span>
+      <h2 class="panel-title">Simple Explanation</h2>
+      <span class="mono-pill">No Math Needed</span>
+    </div>
+    <div class="simple-story-card">
+      <h3 class="simple-story-title">${sg.plainTitle}</h3>
+      <p class="simple-story-text">${sg.inPlainEnglish}</p>
+      <div class="simple-story-meta">
+        <div class="simple-story-meta-row">
+          <span class="simple-story-label">Think of it like</span>
+          <span>${sg.analogy}</span>
+        </div>
+        <div class="simple-story-meta-row">
+          <span class="simple-story-label">What to look at</span>
+          <span>${sg.watchFor}</span>
+        </div>
+      </div>
     </div>
     <h3 class="guide-heading">${exp.whatYouSeeTitle}</h3>
     <ul class="guide-list">
       ${exp.whatYouSeePoints.map((pt) => `<li>${pt}</li>`).join('')}
     </ul>
     <div class="guide-accordions">
+      <details class="guide-details" id="details-glossary" ${guideGlossaryOpen ? 'open' : ''}>
+        <summary>Math words in plain English</summary>
+        <div class="guide-details-body">
+          <dl class="glossary-list">
+            ${exp.glossary
+              .map((item) => `<div class="glossary-row"><dt>${item.term}</dt><dd>${item.meaning}</dd></div>`)
+              .join('')}
+          </dl>
+        </div>
+      </details>
       <details class="guide-details" id="details-controls" ${guideControlsOpen ? 'open' : ''}>
         <summary>How to use the 3D controls &amp; scrubbers</summary>
         <div class="guide-details-body">
@@ -1135,8 +1172,12 @@ function renderExplanations(): void {
     </div>
   `;
 
+  const detGlossary = document.getElementById('details-glossary') as HTMLDetailsElement | null;
   const detControls = document.getElementById('details-controls') as HTMLDetailsElement | null;
   const detDeep = document.getElementById('details-deepdive') as HTMLDetailsElement | null;
+  detGlossary?.addEventListener('toggle', () => {
+    guideGlossaryOpen = detGlossary.open;
+  });
   detControls?.addEventListener('toggle', () => {
     guideControlsOpen = detControls.open;
   });

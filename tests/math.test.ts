@@ -269,7 +269,7 @@ describe('Context-aware Visualization Explanations', () => {
       transform: null,
       eigen: null,
     });
-    expect(expRef.stageCaption).toContain('Rank(A) = 2');
+    expect(expRef.stageCaption).toContain('Rank = 2');
 
     const pSys = byId('q4a');
     const echSys = computeEchelon(matrixFromNumbers(pSys.matrix), { mode: 'rref', isAugmented: true });
@@ -283,7 +283,7 @@ describe('Context-aware Visualization Explanations', () => {
       transform: null,
       eigen: null,
     });
-    expect(expSys.stageCaption).toContain('Inconsistent');
+    expect(expSys.stageCaption).toContain('No solution');
 
     const pEig = byId('q9j');
     const eg = solveEigen(pEig.matrix);
@@ -297,6 +297,6 @@ describe('Context-aware Visualization Explanations', () => {
       transform: null,
       eigen: eg,
     });
-    expect(expEig.stageCaption).toContain('Defective');
+    expect(expEig.stageCaption).toContain('Leaning shear');
   });
 });
